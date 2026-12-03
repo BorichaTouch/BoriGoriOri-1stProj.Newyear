@@ -1,0 +1,35 @@
+# 보리꼬리오리 — 연말·새해 설문 사이트
+
+`index.html` 한 파일로 동작하는 정적 사이트입니다.
+
+## 기능
+- 스크롤하면 텍스트가 한 줄씩 나타남 (1차 설문 영역은 고정)
+- 입력 칸 직접 입력, 자동 저장(이 브라우저), 서버 설정 시 IP별 저장
+- 제출 → 응답이 `.xlsx` 파일로 저장 (서버 설정 시 응답이 서버에도 수집)
+- 하단 인스타그램 / 메일 쓰기 링크
+
+## 1. GitHub Pages로 올리기
+1. 새 저장소 생성 후 `index.html` 업로드
+2. Settings → Pages → Branch: `main` / root → Save
+3. `https://아이디.github.io/저장소/` 에서 확인
+
+이 상태(서버 없음)에서는 진행 상황이 **각자 브라우저**에 저장되고, 엑셀은 **제출한 사람의 기기**에 내려받아집니다.
+
+## 2. (선택) IP별 저장 + 응답 모아 보기: Cloudflare Worker
+GitHub Pages는 정적 호스팅이라 IP를 알 수 없어서, 무료 Cloudflare Worker가 필요합니다.
+```
+cd worker
+npx wrangler kv namespace create SURVEY     # 출력된 id를 wrangler.toml에 입력
+npx wrangler secret put ADMIN_TOKEN         # 내보내기용 비밀번호
+npx wrangler secret put IP_SALT             # 아무 긴 문자열
+npx wrangler deploy
+```
+배포 후 출력된 주소를 `index.html`의 `CONFIG.API`에 넣으세요. `wrangler.toml`의 `ALLOWED_ORIGIN`은 내 Pages 주소로 바꿉니다.
+
+- 전체 응답 엑셀: `https://<worker주소>/export.xlsx?token=ADMIN_TOKEN`
+- IP는 SHA-256 해시로만 저장되며 임시저장은 90일 뒤 삭제됩니다.
+- 같은 와이파이·공용 IP 사용자는 같은 임시저장을 공유할 수 있어, 이름·전화번호는 기본적으로 서버에 저장하지 않습니다(`CONFIG.SYNC_PRIVATE`).
+- 전화번호를 수집하므로 실제 운영 시 개인정보 처리 방침을 확인하세요.
+
+## 폰트
+`fonts/` 폴더의 Korail(woff2)을 사용합니다. 폰트 파일 라이선스를 확인하고, 공개 저장소에 올릴 때 재배포 조건을 점검하세요.

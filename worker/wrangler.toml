@@ -1,0 +1,11 @@
+name = "boriori-survey"
+main = "worker.js"
+compatibility_date = "2026-01-01"
+
+[[kv_namespaces]]
+binding = "SURVEY"
+id = "여기에_KV_네임스페이스_ID"   # npx wrangler kv namespace create SURVEY 로 생성
+
+[vars]
+ALLOWED_ORIGIN = "https://내아이디.github.io"
+# ADMIN_TOKEN, IP_SALT 는 비밀값이므로: npx wrangler secret put ADMIN_TOKEN / IP_SALT
