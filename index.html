@@ -38,7 +38,7 @@ h2{font-size:var(--h2)}
 @media (prefers-reduced-motion:reduce){.hline::before{transform:none!important}.hline i{opacity:1!important;transform:none!important;transition:none!important}}
 /* route */
 .route{position:relative;padding-top:56px;padding-left:var(--gutter);padding-bottom:clamp(40px,8vw,72px)}
-.route::before{content:"";position:absolute;left:0;top:-3px;height:var(--rp,0px);width:var(--rail);background:var(--lime);transition:height .35s ease-out}
+.route::before{content:"";position:absolute;left:0;top:-3px;bottom:0;width:var(--rail);background:var(--lime);transform-origin:50% 0;transform:scaleY(var(--rs,0));will-change:transform;transition:transform .35s ease-out}
 .route.draw::before{transition:none}
 @media (prefers-reduced-motion:reduce){.route::before{transition:none!important}}
 .by{text-align:right;font-size:clamp(14px,3.4vw,18px);font-weight:400;line-height:1.6;margin:0;padding-top:14px}
@@ -360,7 +360,7 @@ var XLSX_WIDTHS = [20, 12, 12, 16, 22, 36, 36, 40, 24, 28, 32, 32, 40, 12, 12];
     var hl=$("hline"), LINE=1400, DROP=1100, I=[].slice.call(hl.querySelectorAll("i"));
     var lw=hl.getBoundingClientRect();
     var fr=I.map(function(i){ var r=i.getBoundingClientRect(); return Math.max(0,Math.min(1,(lw.right-(r.left+r.width/2))/lw.width)); });
-    introRun=true; railOn=false; route.classList.add("draw"); route.style.setProperty("--rp","0px");
+    introRun=true; railOn=false; route.classList.add("draw"); route.style.setProperty("--rs",0); measure();
     var t0=null;
     (function frame(now){
       if(!introRun) return;
@@ -369,13 +369,13 @@ var XLSX_WIDTHS = [20, 12, 12, 16, 22, 36, 36, 40, 24, 28, 32, 32, 40, 12, 12];
       var hp=Math.min(1,e/LINE);
       hl.style.setProperty("--hp",hp);
       I.forEach(function(i,k){ if(hp>=fr[k]-0.04) i.classList.add("on"); });
-      if(hp<1){ route.style.setProperty("--rp","0px"); requestAnimationFrame(frame); return; }
+      if(hp<1){ requestAnimationFrame(frame); return; }
       // 가로 노선이 왼쪽 끝에 도달한 뒤에만 세로 노선이 내려옴 (같은 시계)
       var k=Math.min(1,(e-LINE)/DROP), ease=1-Math.pow(1-k,3);
       railOn=true; var tgt=railTarget(); railOn=false;
-      route.style.setProperty("--rp",(tgt*ease)+"px");
+      setRail(tgt*ease);
       if(k<1){ requestAnimationFrame(frame); return; }
-      introRun=false; route.classList.remove("draw"); railOn=true; railUpdate();
+      introRun=false; route.classList.remove("draw"); railOn=true; shown=[]; railUpdate();
     })(performance.now());
   }
   function play(){
@@ -402,6 +402,7 @@ var XLSX_WIDTHS = [20, 12, 12, 16, 22, 36, 36, 40, 24, 28, 32, 32, 40, 12, 12];
     obs.observe(document.querySelector(".hero"));
   }
   function build(){
+    setTimeout(function(){ measure(); shown=[]; },0);
     reveals.forEach(function(el){
       var was = el.classList.contains("in");
       el.classList.remove("in"); split(el);
@@ -421,25 +422,34 @@ var XLSX_WIDTHS = [20, 12, 12, 16, 22, 36, 36, 40, 24, 28, 32, 32, 40, 12, 12];
   /* 노선: 스크롤 위치에 따라 세로 노선이 자라고, 닿는 정거장이 나타남 */
   var route=document.querySelector(".route"), railOn=false, ticking=false;
   var marks=[].slice.call(document.querySelectorAll(".st,.term"));
+  var M={top:0,h:1,doc:1,ys:[],vh:window.innerHeight}, shown=[];
+  function measure(){
+    var sy=window.scrollY; M.top=route.getBoundingClientRect().top+sy; M.h=route.offsetHeight+3;
+    M.doc=document.documentElement.scrollHeight; M.vh=window.innerHeight;
+    M.ys=marks.map(function(m){ var r=m.getBoundingClientRect(); return r.top+sy-M.top+r.height/2; });
+  }
   function railTarget(){
-    var vh=window.innerHeight, sy=window.scrollY, top=route.getBoundingClientRect().top+sy, h=route.offsetHeight+3;
-    var rp = railOn ? Math.max(0, Math.min(h, sy + vh - top + 3)) : 0;
-    if(sy+vh >= document.documentElement.scrollHeight-2 && railOn) rp=h;
+    var sy=window.scrollY;
+    var rp = railOn ? Math.max(0, Math.min(M.h, sy + M.vh - M.top + 3)) : 0;
+    if(sy+M.vh >= M.doc-2 && railOn) rp=M.h;
     return rp;
   }
+  function setRail(px){ route.style.setProperty("--rs", (px/M.h).toFixed(4)); }
   function railUpdate(){
     ticking=false;
     if(introRun) return;
-    var vh=window.innerHeight, sy=window.scrollY, top=route.getBoundingClientRect().top+sy;
-    var rp=railTarget(), sp = railOn ? sy + vh*0.85 - top : -1;
-    route.style.setProperty("--rp", rp+"px");
-    marks.forEach(function(m){
-      var r=m.getBoundingClientRect(), y=r.top+sy-top+r.height/2;
-      m.classList.toggle("in", railOn && sp >= y);
-    });
+    if(!M.ys.length) measure();
+    var sy=window.scrollY;
+    setRail(railTarget());
+    var sp = railOn ? sy + M.vh*0.85 - M.top : -1;
+    for(var i=0;i<marks.length;i++){
+      var on = railOn && sp >= M.ys[i];
+      if(shown[i]!==on){ shown[i]=on; marks[i].classList.toggle("in", on); }
+    }
   }
   function railReq(){ if(!ticking){ ticking=true; requestAnimationFrame(railUpdate); } }
-  window.addEventListener("scroll",railReq,{passive:true}); window.addEventListener("resize",railReq);
+  window.addEventListener("scroll",railReq,{passive:true}); window.addEventListener("resize",function(){ M.vh=window.innerHeight; railReq(); });
+  window.addEventListener("load",function(){ measure(); shown=[]; railReq(); });
   function railStart(on){ railOn=on; railUpdate(); }
   if(reduce || !io){ railOn=true; }
   if(document.fonts && document.fonts.ready){ Promise.race([document.fonts.ready, new Promise(function(r){setTimeout(r,1500)})]).then(start); } else start();
