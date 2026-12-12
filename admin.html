@@ -15,16 +15,26 @@ p{margin:0 0 20px;font-size:14px}
 input{width:100%;font:inherit;font-size:16px;padding:10px 12px;border:1.5px solid var(--ink);border-radius:0;background:var(--paper);color:var(--ink);margin-bottom:12px}
 button{width:100%;font:inherit;font-weight:500;padding:12px 20px;border:0;border-radius:999px;background:var(--lime);color:var(--ink);cursor:pointer}
 button:disabled{opacity:.5;cursor:default}
+button.sec{margin:12px 0 16px}
+ol{list-style:none;margin:0;padding:0;border-top:1.5px solid var(--ink)}
+li{display:grid;grid-template-columns:1fr auto;gap:2px 12px;align-items:center;padding:10px 0;border-bottom:1px solid rgba(10,10,10,.2);font-size:14px}
+li .nm{word-break:break-all}
+li .tm{grid-column:1;font-size:12px;opacity:.6}
+li .mini{grid-column:2;grid-row:1 / span 2;width:auto;padding:6px 16px;font-size:13px}
 #msg{margin-top:16px;font-size:14px;white-space:pre-line}
 </style>
 </head>
 <body>
 <main>
   <h1>응답 내려받기</h1>
-  <p>제출된 응답을 한 사람당 엑셀 파일 하나씩(<code>[1차]_이름_닉네임_연월일.xlsx</code>) 묶어서 zip으로 내려받습니다.</p>
+  <p>제출된 응답이 한 사람당 엑셀 파일 하나(<code>[1차]_이름_닉네임_연월일.xlsx</code>)로 정리됩니다. 목록을 보고 하나씩 받거나, 전체를 zip으로 받을 수 있어요.</p>
   <input id="tok" type="password" placeholder="관리자 비밀번호" autocomplete="off">
-  <button id="go">zip으로 내려받기</button>
+  <button id="go">목록 불러오기</button>
   <div id="msg" role="status"></div>
+  <div id="box" hidden>
+    <button id="zip" class="sec">전체 zip으로 내려받기</button>
+    <ol id="list"></ol>
+  </div>
 </main>
 <script>
 var API = "https://boriori-survey.borigoriori.workers.dev";
@@ -91,14 +101,41 @@ var XLSX_HEADERS = ["제출일시", "이름", "닉네임", "전화번호", "올�
 var XLSX_WIDTHS = [20, 12, 12, 16, 22, 36, 36, 40, 24, 28, 32, 32, 40, 12, 12];
 
 (function(){
-  var $=function(i){return document.getElementById(i)}, msg=$("msg"), btn=$("go");
+  var $=function(i){return document.getElementById(i)}, msg=$("msg"), btn=$("go"), box=$("box"), list=$("list"), zbtn=$("zip");
+  var items=[];
   function clean(v){ v=String(v||"").trim().replace(/[\\\/:*?"<>|\u0000-\u001f]/g,"").replace(/\s+/g,""); return v||"익명"; }
   function ymd(stamp){ var m=/(\d{4})-(\d{2})-(\d{2})/.exec(stamp||""); return m? m[1]+m[2]+m[3] : "날짜미상"; }
   function pad(n){ return (n<10?"0":"")+n; }
+  function save(bytes, fname, type){
+    var a=document.createElement("a");
+    a.href=URL.createObjectURL(new Blob([bytes],{type:type})); a.download=fname;
+    document.body.appendChild(a); a.click(); a.remove();
+  }
+  function build(rows){
+    var used={};
+    return rows.map(function(row){
+      var base="[1차]_"+clean(row[1])+"_"+clean(row[2])+"_"+ymd(row[0]), name=base, n=1;
+      while(used[name]){ n++; name=base+"_"+n; }
+      used[name]=1;
+      return {row:row, file:name+".xlsx"};
+    });
+  }
+  function render(){
+    list.innerHTML="";
+    items.forEach(function(it){
+      var li=document.createElement("li");
+      var t=document.createElement("span"); t.className="nm"; t.textContent=it.file;
+      var d=document.createElement("span"); d.className="tm"; d.textContent=it.row[0];
+      var b=document.createElement("button"); b.className="mini"; b.textContent="받기";
+      b.addEventListener("click", function(){ save(makeXlsx([XLSX_HEADERS,it.row], XLSX_WIDTHS), it.file, "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"); });
+      li.appendChild(t); li.appendChild(d); li.appendChild(b); list.appendChild(li);
+    });
+    box.hidden = !items.length;
+  }
   btn.addEventListener("click", function(){
     var token=$("tok").value.trim();
     if(!token){ msg.textContent="비밀번호를 입력해 주세요."; return; }
-    btn.disabled=true; msg.textContent="불러오는 중…";
+    btn.disabled=true; msg.textContent="불러오는 중…"; box.hidden=true;
     var rows=[], cursor=null;
     (function next(){
       var url=API.replace(/\/$/,"")+"/export.json?token="+encodeURIComponent(token)+(cursor?"&cursor="+encodeURIComponent(cursor):"");
@@ -109,21 +146,17 @@ var XLSX_WIDTHS = [20, 12, 12, 16, 22, 36, 36, 40, 24, 28, 32, 32, 40, 12, 12];
       }).then(function(j){
         rows=rows.concat(j.rows||[]); msg.textContent=rows.length+"건 불러옴…";
         if(j.cursor){ cursor=j.cursor; next(); return; }
-        if(!rows.length){ msg.textContent="아직 제출된 응답이 없습니다."; btn.disabled=false; return; }
-        var used={}, files=rows.map(function(row){
-          var base="[1차]_"+clean(row[1])+"_"+clean(row[2])+"_"+ymd(row[0]), name=base, n=1;
-          while(used[name]){ n++; name=base+"_"+n; }
-          used[name]=1;
-          return [name+".xlsx", makeXlsx([XLSX_HEADERS,row], XLSX_WIDTHS)];
-        });
-        var zip=makeZip(files), d=new Date();
-        var fname="보리꼬리오리_1차응답_"+d.getFullYear()+pad(d.getMonth()+1)+pad(d.getDate())+".zip";
-        var a=document.createElement("a");
-        a.href=URL.createObjectURL(new Blob([zip],{type:"application/zip"})); a.download=fname;
-        document.body.appendChild(a); a.click(); a.remove();
-        msg.textContent="총 "+rows.length+"건을 "+fname+" 로 내려받았습니다."; btn.disabled=false;
+        items=build(rows); render();
+        msg.textContent = rows.length ? "총 "+rows.length+"건" : "아직 제출된 응답이 없습니다.";
+        btn.disabled=false; btn.textContent="목록 새로고침";
       }).catch(function(e){ msg.textContent=(e&&e.message)||"불러오지 못했습니다."; btn.disabled=false; });
     })();
+  });
+  zbtn.addEventListener("click", function(){
+    if(!items.length) return;
+    var d=new Date();
+    save(makeZip(items.map(function(it){ return [it.file, makeXlsx([XLSX_HEADERS,it.row], XLSX_WIDTHS)]; })),
+         "보리꼬리오리_1차응답_"+d.getFullYear()+pad(d.getMonth()+1)+pad(d.getDate())+".zip", "application/zip");
   });
 })();
 </script>
