@@ -26,7 +26,7 @@ npx wrangler deploy
 ```
 배포 후 출력된 주소를 `index.html`의 `CONFIG.API`에 넣으세요. `wrangler.toml`의 `ALLOWED_ORIGIN`은 내 Pages 주소로 바꿉니다.
 
-- 응답 내려받기: `admin.html` 페이지(예: `https://아이디.github.io/저장소/admin.html`)에서 관리자 비밀번호(`ADMIN_TOKEN`)를 입력하면, 한 사람당 `[1차]_이름_닉네임_연월일.xlsx` 한 개씩 묶인 zip이 내려받아집니다.
+- 응답 내려받기: `admin.html` 페이지(예: `https://아이디.github.io/저장소/admin.html`)에서 관리자 비밀번호(`ADMIN_TOKEN`)를 입력하면, 한 사람당 `[1차]_이름_닉네임_연월일.xlsx` 한 개씩 묶인 zip이 내려받아집니다. 같은 페이지에서 응답 목록 확인, 개별 받기, 삭제(되돌릴 수 없음)도 할 수 있습니다.
 - IP는 SHA-256 해시로만 저장되며 임시저장은 90일 뒤 삭제됩니다.
 - 같은 와이파이·공용 IP 사용자는 같은 임시저장을 공유할 수 있어, 이름·전화번호는 기본적으로 서버에 저장하지 않습니다(`CONFIG.SYNC_PRIVATE`).
 - 전화번호를 수집하므로 실제 운영 시 개인정보 처리 방침을 확인하세요.

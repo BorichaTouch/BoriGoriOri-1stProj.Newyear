@@ -49,8 +49,20 @@ export default {
     if (url.pathname === "/export.json") {
       if (!env.ADMIN_TOKEN || url.searchParams.get("token") !== env.ADMIN_TOKEN) return json({ error: "forbidden" }, 403);
       const list = await env.SURVEY.list({ prefix: "sub:", limit: 40, cursor: url.searchParams.get("cursor") || undefined });
-      const rows = await Promise.all(list.keys.map(async k => JSON.parse(await env.SURVEY.get(k.name))));
-      return json({ rows: rows.filter(Boolean), cursor: list.list_complete ? null : list.cursor });
+      const items = (await Promise.all(list.keys.map(async k => {
+        const v = await env.SURVEY.get(k.name);
+        return v ? { id: k.name, row: JSON.parse(v) } : null;
+      }))).filter(Boolean);
+      return json({ items, cursor: list.list_complete ? null : list.cursor });
+    }
+
+    // 관리자: 응답 삭제  POST /api/delete?token=ADMIN_TOKEN  본문 {"ids":["sub:...", ...]}  (되돌릴 수 없음)
+    if (url.pathname === "/api/delete" && request.method === "POST") {
+      if (!env.ADMIN_TOKEN || url.searchParams.get("token") !== env.ADMIN_TOKEN) return json({ error: "forbidden" }, 403);
+      const { ids } = await request.json();
+      if (!Array.isArray(ids) || ids.length > 40 || !ids.every(i => typeof i === "string" && i.startsWith("sub:"))) return json({ error: "bad ids" }, 400);
+      await Promise.all(ids.map(i => env.SURVEY.delete(i)));
+      return json({ ok: true, deleted: ids.length });
     }
     return new Response("not found", { status: 404, headers: cors });
   }

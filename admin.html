@@ -20,7 +20,10 @@ ol{list-style:none;margin:0;padding:0;border-top:1.5px solid var(--ink)}
 li{display:grid;grid-template-columns:1fr auto;gap:2px 12px;align-items:center;padding:10px 0;border-bottom:1px solid rgba(10,10,10,.2);font-size:14px}
 li .nm{word-break:break-all}
 li .tm{grid-column:1;font-size:12px;opacity:.6}
-li .mini{grid-column:2;grid-row:1 / span 2;width:auto;padding:6px 16px;font-size:13px}
+button.danger{background:var(--paper);border:1.5px solid var(--ink);margin:0 0 16px}
+li .acts .del{background:var(--paper);border:1.5px solid var(--ink)}
+li .acts{grid-column:2;grid-row:1 / span 2;display:flex;gap:6px}
+li .acts button{width:auto;padding:6px 14px;font-size:13px}
 #msg{margin-top:16px;font-size:14px;white-space:pre-line}
 </style>
 </head>
@@ -33,6 +36,7 @@ li .mini{grid-column:2;grid-row:1 / span 2;width:auto;padding:6px 16px;font-size
   <div id="msg" role="status"></div>
   <div id="box" hidden>
     <button id="zip" class="sec">전체 zip으로 내려받기</button>
+    <button id="delall" class="danger">전체 삭제</button>
     <ol id="list"></ol>
   </div>
 </main>
@@ -102,7 +106,7 @@ var XLSX_WIDTHS = [20, 12, 12, 16, 22, 36, 36, 40, 24, 28, 32, 32, 40, 12, 12];
 
 (function(){
   var $=function(i){return document.getElementById(i)}, msg=$("msg"), btn=$("go"), box=$("box"), list=$("list"), zbtn=$("zip");
-  var items=[];
+  var items=[], TOKEN="";
   function clean(v){ v=String(v||"").trim().replace(/[\\\/:*?"<>|\u0000-\u001f]/g,"").replace(/\s+/g,""); return v||"익명"; }
   function ymd(stamp){ var m=/(\d{4})-(\d{2})-(\d{2})/.exec(stamp||""); return m? m[1]+m[2]+m[3] : "날짜미상"; }
   function pad(n){ return (n<10?"0":"")+n; }
@@ -111,13 +115,14 @@ var XLSX_WIDTHS = [20, 12, 12, 16, 22, 36, 36, 40, 24, 28, 32, 32, 40, 12, 12];
     a.href=URL.createObjectURL(new Blob([bytes],{type:type})); a.download=fname;
     document.body.appendChild(a); a.click(); a.remove();
   }
-  function build(rows){
+  function build(entries){
     var used={};
-    return rows.map(function(row){
+    return entries.map(function(en){
+      var row=en.row;
       var base="[1차]_"+clean(row[1])+"_"+clean(row[2])+"_"+ymd(row[0]), name=base, n=1;
       while(used[name]){ n++; name=base+"_"+n; }
       used[name]=1;
-      return {row:row, file:name+".xlsx"};
+      return {id:en.id, row:row, file:name+".xlsx"};
     });
   }
   function render(){
@@ -126,14 +131,37 @@ var XLSX_WIDTHS = [20, 12, 12, 16, 22, 36, 36, 40, 24, 28, 32, 32, 40, 12, 12];
       var li=document.createElement("li");
       var t=document.createElement("span"); t.className="nm"; t.textContent=it.file;
       var d=document.createElement("span"); d.className="tm"; d.textContent=it.row[0];
-      var b=document.createElement("button"); b.className="mini"; b.textContent="받기";
+      var acts=document.createElement("div"); acts.className="acts";
+      var b=document.createElement("button"); b.textContent="받기";
       b.addEventListener("click", function(){ save(makeXlsx([XLSX_HEADERS,it.row], XLSX_WIDTHS), it.file, "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"); });
-      li.appendChild(t); li.appendChild(d); li.appendChild(b); list.appendChild(li);
+      var x=document.createElement("button"); x.className="del"; x.textContent="삭제";
+      x.addEventListener("click", function(){
+        if(!confirm(it.file+"\n\n이 응답을 삭제할까요? 되돌릴 수 없어요.")) return;
+        remove([it.id]);
+      });
+      acts.appendChild(b); acts.appendChild(x);
+      li.appendChild(t); li.appendChild(d); li.appendChild(acts); list.appendChild(li);
     });
     box.hidden = !items.length;
   }
+  function remove(ids){
+    msg.textContent="삭제 중…";
+    var chunks=[]; for(var i=0;i<ids.length;i+=40) chunks.push(ids.slice(i,i+40));
+    (function next(){
+      if(!chunks.length){ msg.textContent=ids.length+"건을 삭제했습니다."; items=items.filter(function(it){ return ids.indexOf(it.id)<0; }); render(); return; }
+      fetch(API.replace(/\/$/,"")+"/api/delete?token="+encodeURIComponent(TOKEN),{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({ids:chunks.shift()})})
+        .then(function(r){ if(r.status===403) throw new Error("비밀번호가 맞지 않습니다."); if(!r.ok) throw new Error("삭제하지 못했습니다 ("+r.status+")"); next(); })
+        .catch(function(e){ msg.textContent=(e&&e.message)||"삭제하지 못했습니다."; });
+    })();
+  }
+  $("delall").addEventListener("click", function(){
+    if(!items.length) return;
+    var a=prompt("지금 목록의 응답 "+items.length+"건을 모두 삭제합니다. 되돌릴 수 없어요.\n삭제하려면 아래에 '삭제'라고 입력하세요.\n(먼저 zip으로 내려받아 두는 걸 추천해요.)");
+    if(a!=="삭제") return;
+    remove(items.map(function(it){ return it.id; }));
+  });
   btn.addEventListener("click", function(){
-    var token=$("tok").value.trim();
+    var token=$("tok").value.trim(); TOKEN=token;
     if(!token){ msg.textContent="비밀번호를 입력해 주세요."; return; }
     btn.disabled=true; msg.textContent="불러오는 중…"; box.hidden=true;
     var rows=[], cursor=null;
@@ -144,7 +172,7 @@ var XLSX_WIDTHS = [20, 12, 12, 16, 22, 36, 36, 40, 24, 28, 32, 32, 40, 12, 12];
         if(!r.ok) throw new Error("서버 오류 ("+r.status+")");
         return r.json();
       }).then(function(j){
-        rows=rows.concat(j.rows||[]); msg.textContent=rows.length+"건 불러옴…";
+        rows=rows.concat(j.items||[]); msg.textContent=rows.length+"건 불러옴…";
         if(j.cursor){ cursor=j.cursor; next(); return; }
         items=build(rows); render();
         msg.textContent = rows.length ? "총 "+rows.length+"건" : "아직 제출된 응답이 없습니다.";
