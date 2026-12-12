@@ -72,7 +72,7 @@ h2{font-size:var(--h2)}
 
 .survey h2{margin-bottom:clamp(20px,4vw,34px)}
 .row{display:grid;grid-template-columns:4.6em minmax(0,1fr);gap:8px 12px;align-items:center;margin-bottom:12px}
-.row.pair{grid-template-columns:4.6em minmax(0,.7fr) 4.2em minmax(0,1.6fr)}
+@media (min-width:560px){.row.pair{grid-template-columns:4.6em minmax(0,.7fr) 4.2em minmax(0,1.6fr)}}
 .row > label{font-weight:400;font-size:clamp(13px,3.2vw,16px)}
 .q{margin:0 0 clamp(16px,3.4vw,26px)}
 .q label{display:block;font-weight:400;font-size:clamp(13px,3.2vw,16px);margin-bottom:8px}
