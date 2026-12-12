@@ -77,8 +77,7 @@ h2{font-size:var(--h2)}
 .box,textarea.box{width:100%;font:inherit;font-size:16px;font-weight:400;line-height:1.5;color:var(--ink);background:var(--paper);border:1.5px solid var(--ink);border-radius:0;padding:9px 12px;outline:0;appearance:none;-webkit-appearance:none;min-height:44px}
 .box::placeholder{color:#0a0a0a;opacity:.45;font-size:clamp(10.5px,2.5vw,12.5px);font-weight:300}
 .box:focus{box-shadow:0 0 0 3px var(--lime)}
-textarea.box{resize:none;display:block;height:44px;overflow:hidden}
-textarea.tall{height:130px;min-height:130px;resize:vertical;overflow:auto}
+textarea.box{display:block;height:96px;min-height:96px;resize:vertical;overflow:auto}
 .consents{margin:26px 0 0;display:grid;gap:10px}
 .chk{display:flex;gap:10px;align-items:center;font-weight:400;font-size:clamp(13px,3.2vw,16px);cursor:pointer}
 .chk input{appearance:none;-webkit-appearance:none;flex:none;width:18px;height:18px;margin:0;border:1.5px solid var(--ink);background:var(--paper);border-radius:0;display:grid;place-content:center;cursor:pointer}
@@ -157,15 +156,15 @@ footer small{font-size:clamp(12px,3vw,15px);font-weight:400}
 
         <div style="height:10px"></div>
 
-        <div class="q"><label for="q1">올해를 한 단어로 표현하면?</label><input class="box" id="q1" type="text"></div>
-        <div class="q"><label for="q2">올해 가장 뿌듯했던 순간은?</label><textarea class="box" id="q2" rows="1"></textarea></div>
-        <div class="q"><label for="q3">올해 가장 아쉬웠던 점은?</label><textarea class="box" id="q3" rows="1"></textarea></div>
-        <div class="q"><label for="q4">신년 계획에서 지킨 것과 못 지킨 것은?</label><textarea class="box tall" id="q4"></textarea></div>
-        <div class="q"><label for="q5">올해 가장 많이 들은 곡은?</label><input class="box" id="q5" type="text"></div>
-        <div class="q"><label for="q6">한 해를 마무리하는 기분은?</label><textarea class="box" id="q6" rows="1"></textarea></div>
-        <div class="q"><label for="q7">내년에 꼭 해보고 싶은 것은?</label><textarea class="box" id="q7" rows="1"></textarea></div>
-        <div class="q"><label for="q8">내년에 놓아주고 싶은 것은?</label><textarea class="box" id="q8" rows="1"></textarea></div>
-        <div class="q"><label for="q9">새해가 되면 달라질 것 같나요, 그대로일 것 같나요?</label><textarea class="box tall" id="q9"></textarea></div>
+        <div class="q"><label for="q1">올해를 한 단어로 표현하면?</label><textarea class="box" id="q1"></textarea></div>
+        <div class="q"><label for="q2">올해 가장 뿌듯했던 순간은?</label><textarea class="box" id="q2"></textarea></div>
+        <div class="q"><label for="q3">올해 가장 아쉬웠던 점은?</label><textarea class="box" id="q3"></textarea></div>
+        <div class="q"><label for="q4">신년 계획에서 지킨 것과 못 지킨 것은?</label><textarea class="box" id="q4"></textarea></div>
+        <div class="q"><label for="q5">올해 가장 많이 들은 곡은?</label><textarea class="box" id="q5"></textarea></div>
+        <div class="q"><label for="q6">한 해를 마무리하는 기분은?</label><textarea class="box" id="q6"></textarea></div>
+        <div class="q"><label for="q7">내년에 꼭 해보고 싶은 것은?</label><textarea class="box" id="q7"></textarea></div>
+        <div class="q"><label for="q8">내년에 놓아주고 싶은 것은?</label><textarea class="box" id="q8"></textarea></div>
+        <div class="q"><label for="q9">새해가 되면 달라질 것 같나요, 그대로일 것 같나요?</label><textarea class="box" id="q9"></textarea></div>
 
         <div class="consents">
           <label class="chk"><input type="checkbox" id="c_book"><span>책에 내 응답이 실리는 것에 동의합니다</span></label>
