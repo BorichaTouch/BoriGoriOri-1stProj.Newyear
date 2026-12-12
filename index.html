@@ -206,6 +206,31 @@ var CONFIG = {
   // true면 이름·전화번호도 서버에 임시 저장 (같은 와이파이/공용 IP에서는 다른 사람과 섞일 수 있어 기본 false)
   SYNC_PRIVATE: false
 };
+/* stored (no compression) zip. files = [[name, string|Uint8Array], ...] */
+function makeZip(files) {
+  var enc = new TextEncoder();
+  var table = [];
+  for (var n = 0; n < 256; n++) { var c = n; for (var k = 0; k < 8; k++) c = c & 1 ? 0xedb88320 ^ (c >>> 1) : c >>> 1; table[n] = c >>> 0; }
+  var crc32 = function (b) { var c = 0xffffffff; for (var i = 0; i < b.length; i++) c = table[(c ^ b[i]) & 255] ^ (c >>> 8); return (c ^ 0xffffffff) >>> 0; };
+  var chunks = [], central = [], offset = 0;
+  var u16 = function (v) { return [v & 255, (v >>> 8) & 255]; };
+  var u32 = function (v) { return [v & 255, (v >>> 8) & 255, (v >>> 16) & 255, (v >>> 24) & 255]; };
+  files.forEach(function (f) {
+    var name = enc.encode(f[0]), data = typeof f[1] === "string" ? enc.encode(f[1]) : f[1], crc = crc32(data);
+    var lh = [0x50, 0x4b, 3, 4].concat(u16(20), u16(0x0800), u16(0), u16(0), u16(0x21), u32(crc), u32(data.length), u32(data.length), u16(name.length), u16(0));
+    chunks.push(new Uint8Array(lh), name, data);
+    var ch = [0x50, 0x4b, 1, 2].concat(u16(20), u16(20), u16(0x0800), u16(0), u16(0), u16(0x21), u32(crc), u32(data.length), u32(data.length), u16(name.length), u16(0), u16(0), u16(0), u16(0), u32(0), u32(offset));
+    central.push(new Uint8Array(ch), name);
+    offset += lh.length + name.length + data.length;
+  });
+  var cdSize = 0; central.forEach(function (c) { cdSize += c.length; });
+  var end = new Uint8Array([0x50, 0x4b, 5, 6].concat(u16(0), u16(0), u16(files.length), u16(files.length), u32(cdSize), u32(offset), u16(0)));
+  var all = chunks.concat(central, [end]), total = 0;
+  all.forEach(function (a) { total += a.length; });
+  var out = new Uint8Array(total), p = 0;
+  all.forEach(function (a) { out.set(a, p); p += a.length; });
+  return out;
+}
 /* minimal XLSX writer: rows = array of arrays of strings. Returns Uint8Array */
 function makeXlsx(rows, widths) {
   var enc = new TextEncoder();
@@ -238,27 +263,7 @@ function makeXlsx(rows, widths) {
     ["xl/styles.xml", X + '<styleSheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main"><fonts count="2"><font><sz val="11"/><name val="Malgun Gothic"/></font><font><b/><sz val="11"/><name val="Malgun Gothic"/></font></fonts><fills count="2"><fill><patternFill patternType="none"/></fill><fill><patternFill patternType="gray125"/></fill></fills><borders count="1"><border><left/><right/><top/><bottom/><diagonal/></border></borders><cellStyleXfs count="1"><xf numFmtId="0" fontId="0" fillId="0" borderId="0"/></cellStyleXfs><cellXfs count="3"><xf numFmtId="0" fontId="0" fillId="0" borderId="0" xfId="0"/><xf numFmtId="0" fontId="1" fillId="0" borderId="0" xfId="0" applyFont="1"><alignment vertical="top" wrapText="1"/></xf><xf numFmtId="0" fontId="0" fillId="0" borderId="0" xfId="0" applyAlignment="1"><alignment vertical="top" wrapText="1"/></xf></cellXfs><cellStyles count="1"><cellStyle name="Normal" xfId="0" builtinId="0"/></cellStyles></styleSheet>'],
     ["xl/worksheets/sheet1.xml", X + '<worksheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main"><sheetViews><sheetView workbookViewId="0"><pane ySplit="1" topLeftCell="A2" activePane="bottomLeft" state="frozen"/></sheetView></sheetViews><cols>' + cols + "</cols><sheetData>" + sheetRows + "</sheetData></worksheet>"]
   ];
-  var table = [];
-  for (var n = 0; n < 256; n++) { var c = n; for (var k = 0; k < 8; k++) c = c & 1 ? 0xedb88320 ^ (c >>> 1) : c >>> 1; table[n] = c >>> 0; }
-  var crc32 = function (b) { var c = 0xffffffff; for (var i = 0; i < b.length; i++) c = table[(c ^ b[i]) & 255] ^ (c >>> 8); return (c ^ 0xffffffff) >>> 0; };
-  var chunks = [], central = [], offset = 0;
-  var u16 = function (v) { return [v & 255, (v >>> 8) & 255]; };
-  var u32 = function (v) { return [v & 255, (v >>> 8) & 255, (v >>> 16) & 255, (v >>> 24) & 255]; };
-  files.forEach(function (f) {
-    var name = enc.encode(f[0]), data = enc.encode(f[1]), crc = crc32(data);
-    var lh = [0x50, 0x4b, 3, 4].concat(u16(20), u16(0x0800), u16(0), u16(0), u16(0x21), u32(crc), u32(data.length), u32(data.length), u16(name.length), u16(0));
-    chunks.push(new Uint8Array(lh), name, data);
-    var ch = [0x50, 0x4b, 1, 2].concat(u16(20), u16(20), u16(0x0800), u16(0), u16(0), u16(0x21), u32(crc), u32(data.length), u32(data.length), u16(name.length), u16(0), u16(0), u16(0), u16(0), u32(0), u32(offset));
-    central.push(new Uint8Array(ch), name);
-    offset += lh.length + name.length + data.length;
-  });
-  var cdSize = 0; central.forEach(function (c) { cdSize += c.length; });
-  var end = new Uint8Array([0x50, 0x4b, 5, 6].concat(u16(0), u16(0), u16(files.length), u16(files.length), u32(cdSize), u32(offset), u16(0)));
-  var all = chunks.concat(central, [end]), total = 0;
-  all.forEach(function (a) { total += a.length; });
-  var out = new Uint8Array(total), p = 0;
-  all.forEach(function (a) { out.set(a, p); p += a.length; });
-  return out;
+  return makeZip(files);
 }
 var XLSX_HEADERS = ["제출일시", "이름", "닉네임", "전화번호", "올해를 한 단어로 표현하면?", "올해 가장 뿌듯했던 순간은?", "올해 가장 아쉬웠던 점은?", "신년 계획에서 지킨 것과 못 지킨 것은?", "올해 가장 많이 들은 곡은?", "한 해를 마무리하는 기분은?", "내년에 꼭 해보고 싶은 것은?", "내년에 놓아주고 싶은 것은?", "새해가 되면 달라질 것 같나요, 그대로일 것 같나요?", "책 게재 동의", "개인정보 동의"];
 var XLSX_WIDTHS = [20, 12, 12, 16, 22, 36, 36, 40, 24, 28, 32, 32, 40, 12, 12];
@@ -521,16 +526,24 @@ var XLSX_WIDTHS = [20, 12, 12, 16, 22, 36, 36, 40, 24, 28, 32, 32, 40, 12, 12];
         .then(function(r){ if(!r.ok) throw new Error("server"); });
     }
     p.then(function(){ return null; }, function(){ return "server-fail"; }).then(function(fail){
-      var clean=function(v){ v=String(v||"").trim().replace(/[\\\/:*?"<>|\u0000-\u001f]/g,"").replace(/\s+/g,""); return v||"익명"; };
-      var fname = "[1차]_"+clean($("name").value)+"_"+clean($("nick").value)+"_"+now.getFullYear()+pad(now.getMonth()+1)+pad(now.getDate())+".xlsx";
-      var downloaded = true;
-      try { download(makeXlsx([XLSX_HEADERS,row], XLSX_WIDTHS), fname); } catch(e){ downloaded = false; }
-      msg.className = "msg ok";
       var extra = [];
-      if(downloaded) extra.push("응답이 엑셀 파일("+fname+")로 저장되었어요.");
-      if(fail) extra.push("서버 전송은 실패했어요. 저장된 파일을 인스타그램 DM이나 메일로 보내주세요.");
+      if(CONFIG.API){
+        if(fail){
+          msg.className = "msg";
+          msg.innerHTML = "제출하지 못했어요.<span class=\"sub2\"></span>";
+          msg.querySelector(".sub2").textContent = "잠시 후 다시 제출해 주세요. 계속 안 되면 인스타그램 DM이나 메일로 알려주세요. 작성하신 내용은 그대로 남아 있어요.";
+          btn.disabled = false;
+          return;
+        }
+      } else {
+        // 서버가 연결되지 않은 경우에만 엑셀을 내려받게 함 (응답이 사라지지 않도록)
+        var clean=function(v){ v=String(v||"").trim().replace(/[\\\/:*?"<>|\u0000-\u001f]/g,"").replace(/\s+/g,""); return v||"익명"; };
+        var fname = "[1차]_"+clean($("name").value)+"_"+clean($("nick").value)+"_"+now.getFullYear()+pad(now.getMonth()+1)+pad(now.getDate())+".xlsx";
+        try { download(makeXlsx([XLSX_HEADERS,row], XLSX_WIDTHS), fname); extra.push("응답이 엑셀 파일("+fname+")로 저장되었어요."); } catch(e){}
+      }
+      msg.className = "msg ok";
       msg.innerHTML = "감사합니다.<span class=\"sub2\"></span>";
-      msg.querySelector(".sub2").textContent = extra.join(" ");
+      msg.querySelector(".sub2").textContent = extra.length ? extra.join(" ") : "응답이 제출되었어요.";
       lsSet(null); flash("");
       btn.disabled = false;
     });
